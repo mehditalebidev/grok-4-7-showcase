@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth Peel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='%23cbb98a' stroke='%238c5a3c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+    <h1>Earth Peel</h1>
+  </header>
+  <main>
+    <p class="caption">Drag the earth. Watch the projection stretch it.</p>
+    <div class="controls">
+      <div class="projections" role="group" aria-label="Projection">
+        <button type="button" data-proj="globe" aria-pressed="true">Globe</button>
+        <button type="button" data-proj="mercator" aria-pressed="false">Mercator</button>
+        <button type="button" data-proj="sinusoidal" aria-pressed="false">Sinusoidal</button>
+        <button type="button" data-proj="plate" aria-pressed="false">Plate carrée</button>
+      </div>
+      <div class="tools">
+        <button type="button" id="distortion" aria-pressed="false">Distortion</button>
+        <button type="button" id="copy">Copy link</button>
+      </div>
+    </div>
+    <p id="note" class="note" role="status" hidden></p>
+    <div class="map-rule">
+      <div class="map-inner">
+        <canvas id="map" aria-label="World map, Globe projection"></canvas>
+        <p id="status" class="status">Loading the coastlines…</p>
+      </div>
+    </div>
+    <p class="credit">Coastlines: Natural Earth, public domain.</p>
+    <p class="hint">Arrow keys move the center by 10°.</p>
+  </main>
+  <footer>
+    Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a>
+  </footer>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Picture Rail</title>
+<style>
+  :root { color-scheme: light; --plaster:#e6e1d8; --wall:#d4cfc4; --ink:#221e1a; --brass:#8a6a3b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--plaster); color: var(--ink); font: 16px/1.4 "Gill Sans", "Trebuchet MS", sans-serif; }
+  a { color: inherit; }
+  .top, .foot { width: min(1100px, calc(100% - 24px)); margin: 0 auto; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .top { padding: 12px 0 6px; }
+  .top a { text-decoration: none; }
+  main { width: min(1100px, calc(100% - 24px)); margin: 0 auto 20px; }
+  h1 { font-weight: 500; font-size: clamp(32px, 5vw, 46px); letter-spacing: .12em; text-transform: uppercase; margin: 6px 0; }
+  .status { min-height: 1.4em; margin: 0 0 8px; }
+  .badge { display: inline-block; border: 1px solid var(--brass); color: var(--brass); padding: 2px 8px; letter-spacing: .04em; text-transform: none; font-size: 13px; }
+  .wall { position: relative; height: min(62vh, 560px); min-height: 320px; overflow: hidden; background: linear-gradient(#cfc8bb, var(--wall) 28%, #c9c2b4); border-top: 10px solid var(--brass); box-shadow: inset 0 18px 0 rgba(138,106,59,.15); touch-action: none; }
+  .work { position: absolute; width: 132px; cursor: grab; background: #f7f4ee; padding: 8px 8px 22px; box-shadow: 0 10px 18px rgba(0,0,0,.18); }
+  .work .plate { height: 96px; }
+  .work figcaption { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin-top: 6px; }
+  .work button.x { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; cursor: pointer; font: inherit; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+  input[type="search"] { font: inherit; padding: 8px 10px; border: 1px solid var(--ink); background: transparent; min-width: min(100%, 240px); }
+  button { font: inherit; letter-spacing: .06em; text-transform: uppercase; background: transparent; border: 1px solid var(--ink); padding: 8px 12px; cursor: pointer; }
+  ul.results { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  ul.results button { text-transform: none; letter-spacing: 0; text-align: left; width: 100%; }
+  .foot { padding: 6px 0 18px; color: #5e584f; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  @media (max-width: 700px) { .work { width: 108px; } .work img, .work .plate { height: 76px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>Picture Rail</span>
+</header>
+<main>
+  <h1>Picture Rail</h1>
+  <p class="status" id="status"></p>
+  <div class="wall" id="wall" aria-label="Gallery wall"></div>
+  <div class="bar">
+    <label>Search the museum <input id="q" type="search" value="garden" placeholder="garden, Monet, portrait"></label>
+    <button type="button" id="search">Search</button>
+    <button type="button" id="copy">Copy link</button>
+    <button type="button" id="clear">Clear wall</button>
+  </div>
+  <ul class="results" id="results"></ul>
+  <p class="status">Drag a painting. Search adds live works from the Art Institute of Chicago when the network allows it.</p>
+</main>
+<footer class="foot">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+<script>
+const SAMPLE = [
+  { id: 27992, title: "A Sunday on La Grande Jatte", artist: "Georges Seurat", date: "1884–86", image: "2d484387-2509-5e8e-2c43-22f9981972eb", color: "#8ea36a" },
+  { id: 16568, title: "Water Lilies", artist: "Claude Monet", date: "1906", image: "3c27b499-af56-f0d5-93b5-a7f2f1ad5813", color: "#6a8ea3" },
+  { id: 28560, title: "The Bedroom", artist: "Vincent van Gogh", date: "1889", image: "6644829f-f292-c5c4-a73c-0356a6fdbf0d", color: "#c4a574" },
+  { id: 80607, title: "Self-Portrait", artist: "Vincent van Gogh", date: "1887", image: "47c5bcb8-62ef-e5d7-55e7-f5121f409a30", color: "#7ea0c4" },
+  { id: 14586, title: "The Poet's Garden", artist: "Vincent van Gogh", date: "1888", image: "fa5aaa98-8095-07d6-3b7d-3dfccc518191", color: "#7dae6a" },
+  { id: 87088, title: "Water Lily Pond", artist: "Claude Monet", date: "1900", image: "8534685d-1102-e1e3-e194-94f6e925e8b0", color: "#3f6b62" },
+  { id: 28862, title: "A Peasant Woman Digging", artist: "Vincent van Gogh", date: "c. 1885", image: "1d3a275d-45dd-6026-b6ed-d7d8df417a3d", color: "#8c7a62" },
+  { id: 38666, title: "The Water Fan", artist: "Winslow Homer", date: "1898/99", image: "1de73bb7-52d6-e099-f4e1-763e201e78fa", color: "#c46a4a" }
+];
+const bySample = Object.fromEntries(SAMPLE.map(a => [a.id, a]));
+const NS = "grok-4-7:picture-rail:";
+let catalog = SAMPLE.slice();
+let live = false;
+let wall = [];
+
+function iiiF(image) {
+  return image ? `https://www.artic.edu/iiif/2/${image}/full/400,/0/default.jpg` : "";
+}
+function setStatus(text, sample) {
+  document.getElementById("status").innerHTML = sample
+    ? `<span class="badge">Sample / Simulated data</span> ${text}`
+    : text;
+}
+function defaultWall() {
+  return [
+    { id: 27992, x: 8, y: 18 },
+    { id: 16568, x: 30, y: 28 },
+    { id: 28560, x: 54, y: 16 },
+    { id: 80607, x: 74, y: 34 }
+  ];
+}
+function artOf(id) {
+  return catalog.find(a => a.id === id) || bySample[id] || null;
+}
+function readState() {
+  const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (params.get("w")) {
+    wall = params.get("w").split(";").map(part => {
+      const [id, x, y] = part.split(",");
+      return { id: Number(id), x: Number(x), y: Number(y) };
+    }).filter(p => p.id && artOf(p.id) || bySample[p.id]);
+    wall = wall.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+    if (wall.length) return;
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(NS + "wall") || "null");
+    if (Array.isArray(saved) && saved.length) { wall = saved; return; }
+  } catch (e) {}
+  wall = defaultWall();
+}
+function persist() {
+  const compact = wall.map(p => `${p.id},${Math.round(p.x)},${Math.round(p.y)}`).join(";");
+  history.replaceState(null, "", "#w=" + compact);
+  try { localStorage.setItem(NS + "wall", JSON.stringify(wall)); }
+  catch (e) { setStatus("The wall is up. This browser did not store it.", !live); }
+}
+function renderWall() {
+  const root = document.getElementById("wall");
+  root.innerHTML = wall.map((p, i) => {
+    const a = artOf(p.id) || bySample[p.id];
+    if (!a) return "";
+    return `<figure class="work" data-i="${i}" style="left:${p.x}%; top:${p.y}%">
+      <button class="x" type="button" aria-label="Remove ${a.title}">×</button>
+      <div class="plate" style="background:${a.color || "#bfb6a8"}"></div>
+      <figcaption>${a.title}<br>${a.artist}<br><a href="https://www.artic.edu/artworks/${a.id}">Museum page</a></figcaption>
+    </figure>`;
+  }).join("");
+}
+function renderResults(list) {
+  document.getElementById("results").innerHTML = list.map(a =>
+    `<li><button type="button" data-hang="${a.id}">Hang · ${a.title}<br><small>${a.artist}</small></button></li>`
+  ).join("") || "<li>No works in this set.</li>";
+}
+async function search() {
+  const q = document.getElementById("q").value.trim() || "garden";
+  const url = "https://api.artic.edu/api/v1/artworks/search?q=" + encodeURIComponent(q) +
+    "&query[term][is_public_domain]=true&fields=id,title,artist_display,date_display,image_id&limit=12";
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    const list = (data.data || []).map(a => ({
+      id: a.id,
+      title: a.title,
+      artist: String(a.artist_display || "Unknown").split("\n")[0],
+      date: a.date_display || "",
+      image: a.image_id || "",
+      color: "#bfb6a8"
+    })).filter(a => a.image);
+    if (!list.length) throw new Error("empty");
+    list.forEach(a => { if (!catalog.some(c => c.id === a.id)) catalog.push(a); });
+    live = true;
+    setStatus(`Live results for “${q}” from the Art Institute of Chicago.`, false);
+    renderResults(list);
+  } catch (err) {
+    live = false;
+    const q2 = q.toLowerCase();
+    const list = SAMPLE.filter(a => (a.title + a.artist).toLowerCase().includes(q2));
+    setStatus(list.length ? "The museum did not answer. These matches are from the sample set." : "The museum did not answer. Showing the sample set.", true);
+    renderResults(list.length ? list : SAMPLE);
+  }
+}
+function hang(id) {
+  if (wall.some(p => p.id === id)) return;
+  if (wall.length >= 8) wall.shift();
+  const spot = { id, x: 10 + (wall.length * 13) % 70, y: 16 + (wall.length % 3) * 16 };
+  wall.push(spot);
+  persist();
+  renderWall();
+}
+
+document.getElementById("search").addEventListener("click", search);
+document.getElementById("q").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
+document.getElementById("results").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b?.dataset.hang) hang(Number(b.dataset.hang));
+});
+document.getElementById("clear").addEventListener("click", () => { wall = []; persist(); renderWall(); });
+document.getElementById("copy").addEventListener("click", async () => {
+  persist();
+  try { await navigator.clipboard.writeText(location.href); setStatus("Link copied.", !live); }
+  catch (e) { setStatus(location.href, !live); }
+});
+document.getElementById("wall").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("x")) return;
+  const fig = e.target.closest(".work");
+  wall.splice(Number(fig.dataset.i), 1);
+  persist();
+  renderWall();
+});
+
+let drag = null;
+document.getElementById("wall").addEventListener("pointerdown", (e) => {
+  const fig = e.target.closest(".work");
+  if (!fig || e.target.closest("a, button")) return;
+  const wallEl = document.getElementById("wall");
+  const rect = wallEl.getBoundingClientRect();
+  const i = Number(fig.dataset.i);
+  drag = { i, dx: e.clientX - rect.left - (wall[i].x / 100) * rect.width, dy: e.clientY - rect.top - (wall[i].y / 100) * rect.height };
+  fig.setPointerCapture(e.pointerId);
+});
+document.getElementById("wall").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const rect = document.getElementById("wall").getBoundingClientRect();
+  const x = ((e.clientX - rect.left - drag.dx) / rect.width) * 100;
+  const y = ((e.clientY - rect.top - drag.dy) / rect.height) * 100;
+  wall[drag.i].x = Math.max(0, Math.min(78, x));
+  wall[drag.i].y = Math.max(4, Math.min(68, y));
+  const fig = document.querySelector(`.work[data-i="${drag.i}"]`);
+  if (fig) { fig.style.left = wall[drag.i].x + "%"; fig.style.top = wall[drag.i].y + "%"; }
+});
+function endDrag() {
+  if (!drag) return;
+  drag = null;
+  persist();
+}
+document.getElementById("wall").addEventListener("pointerup", endDrag);
+document.getElementById("wall").addEventListener("pointercancel", endDrag);
+
+readState();
+setStatus("A sample wall is already hung. Search to fetch live public-domain works.", true);
+renderWall();
+renderResults(SAMPLE);
+</script>
+</body>
+</html>

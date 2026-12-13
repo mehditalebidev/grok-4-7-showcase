@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Wind Window</title>
+<style>
+  :root { color-scheme: light; --sky:#7ec8e3; --paper:#fff8ee; --red:#e23d3d; --ink:#1c2c4a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--sky); color: var(--ink); font: 18px/1.35 "Century Gothic", "Trebuchet MS", sans-serif; }
+  a { color: inherit; }
+  .top, .foot { width: min(980px, calc(100% - 20px)); margin: 0 auto; display: flex; justify-content: space-between; font-size: 14px; }
+  .top { padding: 12px 0 4px; }
+  .top a { text-decoration: none; font-weight: 700; }
+  main { width: min(980px, calc(100% - 20px)); margin: 0 auto 16px; }
+  h1 { font-size: clamp(40px, 8vw, 68px); line-height: .9; margin: 4px 0 8px; letter-spacing: -.04em; text-transform: uppercase; }
+  .goal { margin: 0 0 8px; max-width: 36em; }
+  .stage { position: relative; background: linear-gradient(#b9e4f2, #7ec8e3 55%, #fff8ee 55%); border: 3px solid var(--ink); }
+  canvas { width: 100%; height: auto; display: block; touch-action: none; }
+  .hud { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; }
+  button { font: inherit; font-weight: 700; text-transform: uppercase; background: var(--red); color: var(--paper); border: 3px solid var(--ink); padding: 10px 16px; cursor: pointer; }
+  button.alt { background: var(--paper); color: var(--ink); }
+  .score { font-weight: 700; }
+  .foot { padding: 10px 0 18px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .stage { background: #b9e4f2; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>Wind Window</span>
+</header>
+<main>
+  <h1>Wind<br>Window</h1>
+  <p class="goal" id="goal">Keep the kite inside the moving window. The edge scores more. Leave the window and the line strains until it snaps.</p>
+  <div class="stage">
+    <canvas id="c" width="900" height="520" aria-label="Kite flying game"></canvas>
+  </div>
+  <div class="hud">
+    <button type="button" id="fly">Fly</button>
+    <button type="button" class="alt" id="left">Left</button>
+    <button type="button" class="alt" id="right">Right</button>
+    <button type="button" class="alt" id="restart">Restart</button>
+    <span class="score" id="score">Score 0 · Best 0</span>
+  </div>
+  <p class="goal" id="hint">Keys: Left and Right, or hold the buttons. Fly starts the wind.</p>
+</main>
+<footer class="foot">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const NS = "grok-4-7:wind-window:best";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let best = 0;
+try { best = Number(localStorage.getItem(NS) || 0) || 0; } catch (e) {}
+
+let mode = "ready";
+let pos = 0, vel = 0, wind = 0, strain = 0, score = 0, time = 0;
+let steer = 0;
+let audio = null, noiseGain = null;
+let last = 0;
+
+function halfWidth() { return Math.max(24, 50 - time * 0.35); }
+
+function reset() {
+  mode = "ready";
+  pos = 0; vel = 0; wind = 0; strain = 0; score = 0; time = 0; steer = 0;
+  document.getElementById("fly").disabled = false;
+  document.getElementById("goal").textContent = "Keep the kite inside the moving window. The edge scores more. Leave the window and the line strains until it snaps.";
+  paintScore();
+}
+function paintScore() {
+  document.getElementById("score").textContent = `Score ${Math.floor(score)} · Best ${Math.floor(best)}`;
+}
+function saveBest() {
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem(NS, String(Math.floor(best))); } catch (e) {}
+  }
+}
+function startAudio() {
+  if (audio) { audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = new AC();
+  const buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  const filter = audio.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 400;
+  filter.Q.value = 0.7;
+  noiseGain = audio.createGain();
+  noiseGain.gain.value = 0.0001;
+  src.connect(filter); filter.connect(noiseGain); noiseGain.connect(audio.destination);
+  src.start();
+}
+function setWindGain() {
+  if (!noiseGain || !audio) return;
+  const g = mode === "play" ? Math.min(0.08, 0.02 + time / 900) : 0.0001;
+  noiseGain.gain.setTargetAtTime(g, audio.currentTime, 0.1);
+}
+
+function step(dt) {
+  if (mode !== "play") return;
+  time += dt;
+  steer = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
+  const gust = Math.sin(time * 0.85) * 55 * (1 + Math.min(time, 70) / 45);
+  vel += steer * 240 * dt;
+  vel += gust * dt;
+  vel *= Math.pow(0.12, dt);
+  wind += Math.sin(time * 0.32) * 10 * dt * (1 + time / 55);
+  wind = Math.max(-34, Math.min(34, wind));
+  pos += vel * dt;
+  pos = Math.max(-85, Math.min(85, pos));
+  const half = halfWidth();
+  const off = Math.abs(pos - wind);
+  if (off > half) strain += (off - half) * 7 * dt;
+  else {
+    strain = Math.max(0, strain - 40 * dt);
+    const edge = off / half;
+    score += dt * (12 + edge * 48);
+  }
+  if (strain >= 100) {
+    mode = "crash";
+    saveBest();
+    document.getElementById("fly").disabled = false;
+    document.getElementById("goal").textContent = `The line snapped at ${Math.floor(score)}. Restart and fly closer to the window, or nearer the edge if you want the higher score.`;
+    setWindGain();
+  }
+  paintScore();
+  setWindGain();
+}
+
+function drawKite(x, y, color) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - 18);
+  ctx.lineTo(x + 16, y);
+  ctx.lineTo(x, y + 18);
+  ctx.lineTo(x - 16, y);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = "#1c2c4a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function render() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const grd = ctx.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, "#d7f3fb");
+  grd.addColorStop(0.55, "#7ec8e3");
+  grd.addColorStop(0.55, "#fff8ee");
+  grd.addColorStop(1, "#f3e2c4");
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h - 70, R = 250;
+  const half = halfWidth();
+  function ang(deg) { return (-90 + deg) * Math.PI / 180; }
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, R, ang(wind - half), ang(wind + half), false);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255,248,238,.45)";
+  ctx.fill();
+  ctx.strokeStyle = "#1c2c4a";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  const a = ang(pos);
+  const kx = cx + Math.cos(a) * (R - 30);
+  const ky = cy + Math.sin(a) * (R - 30);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(kx, ky);
+  ctx.strokeStyle = "#1c2c4a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  drawKite(kx, ky, "#e23d3d");
+  ctx.fillStyle = "#1c2c4a";
+  ctx.fillRect(cx - 8, cy - 28, 16, 28);
+  ctx.beginPath();
+  ctx.arc(cx, cy - 36, 8, 0, Math.PI * 2);
+  ctx.fill();
+  const barW = 220;
+  ctx.fillStyle = "#1c2c4a";
+  ctx.fillRect(24, 24, barW, 10);
+  ctx.fillStyle = strain > 70 ? "#e23d3d" : "#fff8ee";
+  ctx.fillRect(24, 24, barW * Math.max(0, Math.min(1, strain / 100)), 10);
+  ctx.font = "16px Trebuchet MS, sans-serif";
+  ctx.fillStyle = "#1c2c4a";
+  ctx.fillText(mode === "ready" ? "Ready" : mode === "crash" ? "Snapped" : "Strain", 24, 52);
+}
+
+const keys = { left: false, right: false };
+function bindHold(id, key) {
+  const el = document.getElementById(id);
+  const down = (e) => { keys[key] = true; e.preventDefault(); };
+  const up = () => { keys[key] = false; };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointerleave", up);
+  el.addEventListener("pointercancel", up);
+}
+bindHold("left", "left");
+bindHold("right", "right");
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") keys.left = true;
+  if (e.key === "ArrowRight") keys.right = true;
+  if (e.repeat) return;
+  if (e.key === "Enter") document.getElementById("fly").click();
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft") keys.left = false;
+  if (e.key === "ArrowRight") keys.right = false;
+});
+document.getElementById("fly").addEventListener("click", () => {
+  if (mode === "play") return;
+  if (mode === "crash") reset();
+  mode = "play";
+  document.getElementById("fly").disabled = true;
+  startAudio();
+  setWindGain();
+});
+document.getElementById("restart").addEventListener("click", () => {
+  saveBest();
+  reset();
+  setWindGain();
+});
+
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000 || 0);
+  last = now;
+  if (!reduce) step(dt);
+  else if (mode === "play") step(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

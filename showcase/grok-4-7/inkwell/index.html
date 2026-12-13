@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Inkwell</title>
+<style>
+  :root { color-scheme: light; --paper:#f7f3e8; --ink:#1a1a1a; --rule:#d9d2c3; --red:#d64545; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--paper); color: var(--ink); font: 17px/1.35 Cambria, Georgia, serif; }
+  a { color: inherit; }
+  .top, .foot { width: min(980px, calc(100% - 24px)); margin: 0 auto; display: flex; justify-content: space-between; gap: 10px; font: 13px/1.3 "Courier New", monospace; }
+  .top { padding: 12px 0 4px; }
+  .top a { text-decoration: none; }
+  .top a:hover, .top a:focus-visible { text-decoration: underline; }
+  main { width: min(980px, calc(100% - 24px)); margin: 0 auto 20px; }
+  h1 { font-weight: normal; font-size: clamp(36px, 6vw, 56px); margin: 6px 0; }
+  .goal { margin: 0 0 12px; }
+  .layout { display: grid; grid-template-columns: auto 220px; gap: 18px; align-items: start; }
+  .board { overflow: auto; }
+  table { border-collapse: collapse; }
+  th, td { padding: 0; }
+  .clue { font: 11px/1.15 "Courier New", monospace; text-align: center; vertical-align: bottom; color: #333; min-width: 28px; }
+  .clue.side { text-align: right; vertical-align: middle; padding-right: 6px; white-space: nowrap; }
+  .clue.bad, .side.bad { color: var(--red); }
+  button.cell { width: 32px; height: 32px; border: 1px solid #bfb6a6; background: #fffdf8; font: 16px/1 "Courier New", monospace; padding: 0; cursor: pointer; }
+  button.cell.fill { background: var(--ink); color: var(--ink); }
+  button.cell.mark { color: var(--red); }
+  button.cell.on { outline: 2px solid var(--red); outline-offset: -2px; }
+  .panel h2 { font-size: 18px; margin: 0 0 8px; font-weight: normal; }
+  .stats { font: 14px/1.4 "Courier New", monospace; margin: 0 0 10px; }
+  .levels { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  button { font: 15px/1 Cambria, Georgia, serif; background: transparent; border: 1px solid var(--ink); padding: 8px 10px; cursor: pointer; }
+  button[aria-pressed="true"], button.primary { background: var(--ink); color: var(--paper); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .rowbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .win { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  .foot { padding: 8px 0 20px; color: #5c564c; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    button.cell { width: 28px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>Inkwell</span>
+</header>
+<main>
+  <h1>Inkwell</h1>
+  <p class="goal" id="goal">Fill the cells so each clue matches a run of ink. Beat par.</p>
+  <div class="layout">
+    <div class="board" id="board"></div>
+    <section class="panel" aria-label="Puzzle controls">
+      <h2 id="levelName">Level 1 · Dot</h2>
+      <p class="stats" id="stats"></p>
+      <div class="levels" id="levels"></div>
+      <div class="rowbtns">
+        <button type="button" id="mode" aria-pressed="false">Mark ×</button>
+        <button type="button" id="check">Check clues</button>
+        <button type="button" id="hint">Reveal one</button>
+        <button type="button" id="restart">Restart</button>
+      </div>
+      <p class="hintline" id="keys">Keys: arrows move, Enter fills, X marks, Backspace clears.</p>
+      <div class="win" id="win" hidden></div>
+    </section>
+  </div>
+</main>
+<footer class="foot">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+<script>
+const PUZZLES = [
+  { name: "Dot", par: 25, rows: ["00100","01110","11111","01110","00100"] },
+  { name: "Heart", par: 40, rows: ["01110","11011","11111","01110","00100"] },
+  { name: "House", par: 50, rows: ["00100","01110","11111","10001","11111"] },
+  { name: "Cup", par: 70, rows: ["000000","011110","010010","010010","011110","001100"] },
+  { name: "Boat", par: 80, rows: ["000100","001110","011111","111111","011110","001100"] },
+  { name: "Tree", par: 140, rows: ["00011000","00111100","01111110","11111111","00011000","00011000","00011000","00111100"] },
+  { name: "Fish", par: 160, rows: ["00000000","00111100","01111110","11111111","01111110","00111100","00011000","00000000"] },
+  { name: "Tower", par: 240, rows: [
+    "0000110000","0000110000","0001111000","0001111000","0000110000",
+    "0000110000","0000110000","0001111000","0011111100","1111111111"
+  ] }
+];
+function runsOf(bits) {
+  const out = [];
+  let c = 0;
+  for (const b of bits) {
+    if (b) c += 1;
+    else if (c) { out.push(c); c = 0; }
+  }
+  if (c) out.push(c);
+  return out.length ? out : [0];
+}
+function prep(p) {
+  const rows = p.rows.map(s => [...s].map(ch => ch === "1"));
+  const h = rows.length, w = rows[0].length;
+  const rowClues = rows.map(runsOf);
+  const colClues = [];
+  for (let x = 0; x < w; x++) colClues.push(runsOf(rows.map(r => r[x])));
+  return { ...p, h, w, rows, rowClues, colClues };
+}
+const LEVELS = PUZZLES.map(prep);
+const NS = "grok-4-7:inkwell:";
+
+let level = 0;
+let grid = [];
+let cursor = { x: 0, y: 0 };
+let markMode = false;
+let t0 = 0;
+let timer = 0;
+let running = false;
+let won = false;
+let checked = false;
+let best = {};
+let unlocked = 1;
+
+function keyBest() { return NS + "best"; }
+function loadMeta() {
+  try {
+    best = JSON.parse(localStorage.getItem(keyBest()) || "{}");
+    unlocked = Math.max(1, Math.min(LEVELS.length, Number(localStorage.getItem(NS + "unlocked") || 1)));
+  } catch (e) {
+    best = {}; unlocked = 1;
+    document.getElementById("keys").textContent = "Scores stay on this page only. This browser blocked storage.";
+  }
+}
+function saveMeta() {
+  try {
+    localStorage.setItem(keyBest(), JSON.stringify(best));
+    localStorage.setItem(NS + "unlocked", String(unlocked));
+  } catch (e) {}
+}
+function freshGrid() {
+  const L = LEVELS[level];
+  grid = Array.from({ length: L.h }, () => Array(L.w).fill(0));
+  cursor = { x: 0, y: 0 };
+  won = false;
+  checked = false;
+  running = false;
+  t0 = 0;
+  if (timer) clearInterval(timer);
+  timer = 0;
+}
+function elapsed() {
+  if (!running) return 0;
+  return (Date.now() - t0) / 1000;
+}
+function fmt(s) {
+  s = Math.floor(s);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function rowBits(y) { return grid[y].map(v => v === 1); }
+function colBits(x) { return grid.map(row => row[x] === 1); }
+function same(a, b) { return a.length === b.length && a.every((n, i) => n === b[i]); }
+function rowOk(y) { return same(runsOf(rowBits(y)), LEVELS[level].rowClues[y]); }
+function colOk(x) { return same(runsOf(colBits(x)), LEVELS[level].colClues[x]); }
+function solved() {
+  const L = LEVELS[level];
+  for (let y = 0; y < L.h; y++) if (!rowOk(y)) return false;
+  for (let x = 0; x < L.w; x++) if (!colOk(x)) return false;
+  return true;
+}
+function startClock() {
+  if (running || won) return;
+  running = true;
+  t0 = Date.now();
+  timer = setInterval(paintStats, 250);
+}
+function paintStats() {
+  const L = LEVELS[level];
+  const bestS = best[level];
+  document.getElementById("stats").textContent =
+    `Time ${fmt(running ? elapsed() : (won ? (best._last || 0) : 0))} · Par ${fmt(L.par)} · Best ${bestS ? fmt(bestS) : "—"} · Open ${unlocked}/${LEVELS.length}`;
+}
+function render() {
+  const L = LEVELS[level];
+  document.getElementById("levelName").textContent = `Level ${level + 1} · ${L.name}`;
+  const head = L.colClues[0].map((_, i) => i);
+  const maxCol = Math.max(...L.colClues.map(c => c.length));
+  let html = "<table>";
+  for (let r = 0; r < maxCol; r++) {
+    html += "<tr><th></th>";
+    for (let x = 0; x < L.w; x++) {
+      const clue = L.colClues[x];
+      const idx = r - (maxCol - clue.length);
+      const bad = checked && !colOk(x) ? " bad" : "";
+      html += `<th class="clue${bad}">${idx >= 0 ? clue[idx] : ""}</th>`;
+    }
+    html += "</tr>";
+  }
+  for (let y = 0; y < L.h; y++) {
+    const bad = checked && !rowOk(y) ? " bad" : "";
+    html += `<tr><th class="clue side${bad}">${L.rowClues[y].join(" ")}</th>`;
+    for (let x = 0; x < L.w; x++) {
+      const v = grid[y][x];
+      const cls = (v === 1 ? " fill" : "") + (v === 2 ? " mark" : "") + (cursor.x === x && cursor.y === y ? " on" : "");
+      const label = v === 1 ? "filled" : v === 2 ? "marked" : "empty";
+      html += `<td><button type="button" class="cell${cls}" data-x="${x}" data-y="${y}" aria-label="Row ${y + 1} column ${x + 1} ${label}">${v === 2 ? "×" : ""}</button></td>`;
+    }
+    html += "</tr>";
+  }
+  html += "</table>";
+  document.getElementById("board").innerHTML = html;
+  document.getElementById("levels").innerHTML = LEVELS.map((L2, i) =>
+    `<button type="button" data-level="${i}" ${i === level ? 'aria-pressed="true"' : ""} ${i >= unlocked ? "disabled" : ""}>${i + 1}</button>`
+  ).join("");
+  document.getElementById("mode").setAttribute("aria-pressed", String(markMode));
+  document.getElementById("mode").textContent = markMode ? "Mark × is on" : "Mark ×";
+  const win = document.getElementById("win");
+  if (won) {
+    win.hidden = false;
+    const t = best._last || 0;
+    const beat = t <= L.par;
+    win.innerHTML = `<p>${beat ? "Under par." : "Solved, over par."} ${fmt(t)}. ${level + 1 < LEVELS.length ? "The next grid is open." : "That was the last grid."}</p>` +
+      (level + 1 < unlocked ? `<button type="button" id="next" class="primary">Next grid</button>` : "");
+  } else win.hidden = true;
+  paintStats();
+}
+function setCell(x, y, mode) {
+  if (won) return;
+  startClock();
+  const cur = grid[y][x];
+  if (mode === "mark") grid[y][x] = cur === 2 ? 0 : 2;
+  else if (mode === "clear") grid[y][x] = 0;
+  else grid[y][x] = cur === 1 ? 0 : 1;
+  checked = false;
+  if (solved()) finish();
+  else render();
+}
+function finish() {
+  const t = elapsed();
+  running = false;
+  if (timer) clearInterval(timer);
+  won = true;
+  best._last = t;
+  if (!best[level] || t < best[level]) best[level] = t;
+  unlocked = Math.max(unlocked, Math.min(LEVELS.length, level + 2));
+  saveMeta();
+  render();
+}
+function go(i) {
+  if (i < 0 || i >= unlocked) return;
+  level = i;
+  markMode = false;
+  freshGrid();
+  render();
+}
+document.getElementById("board").addEventListener("click", (e) => {
+  const b = e.target.closest("button.cell");
+  if (!b) return;
+  const x = +b.dataset.x, y = +b.dataset.y;
+  cursor = { x, y };
+  setCell(x, y, markMode ? "mark" : "fill");
+});
+document.getElementById("board").addEventListener("contextmenu", (e) => {
+  const b = e.target.closest("button.cell");
+  if (!b) return;
+  e.preventDefault();
+  cursor = { x: +b.dataset.x, y: +b.dataset.y };
+  setCell(cursor.x, cursor.y, "mark");
+});
+document.getElementById("levels").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  go(+b.dataset.level);
+});
+document.getElementById("mode").addEventListener("click", () => { markMode = !markMode; render(); });
+document.getElementById("check").addEventListener("click", () => { checked = true; render(); });
+document.getElementById("hint").addEventListener("click", () => {
+  if (won) return;
+  const L = LEVELS[level];
+  const options = [];
+  for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+    const want = L.rows[y][x] ? 1 : 2;
+    if (grid[y][x] !== want && grid[y][x] !== 1) options.push({ x, y, want });
+    else if (L.rows[y][x] && grid[y][x] !== 1) options.push({ x, y, want: 1 });
+  }
+  const empty = [];
+  for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+    const want = L.rows[y][x] ? 1 : 0;
+    if ((want === 1 && grid[y][x] !== 1) || (want === 0 && grid[y][x] === 1)) empty.push({ x, y, want: want === 1 ? 1 : 2 });
+  }
+  if (!empty.length) return;
+  startClock();
+  const pick = empty[Math.floor(Math.random() * empty.length)];
+  grid[pick.y][pick.x] = pick.want === 1 ? 1 : 2;
+  t0 -= 15000;
+  checked = false;
+  if (solved()) finish();
+  else render();
+});
+document.getElementById("restart").addEventListener("click", () => { freshGrid(); render(); });
+document.getElementById("win").addEventListener("click", (e) => {
+  if (e.target.id === "next") go(level + 1);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea")) return;
+  const L = LEVELS[level];
+  if (e.key === "ArrowLeft") { cursor.x = (cursor.x + L.w - 1) % L.w; render(); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { cursor.x = (cursor.x + 1) % L.w; render(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { cursor.y = (cursor.y + L.h - 1) % L.h; render(); e.preventDefault(); }
+  else if (e.key === "ArrowDown") { cursor.y = (cursor.y + 1) % L.h; render(); e.preventDefault(); }
+  else if (e.key === "Enter") { setCell(cursor.x, cursor.y, "fill"); e.preventDefault(); }
+  else if (e.key === "x" || e.key === "X") { setCell(cursor.x, cursor.y, "mark"); e.preventDefault(); }
+  else if (e.key === "Backspace") { setCell(cursor.x, cursor.y, "clear"); e.preventDefault(); }
+  else if (e.key === "r") { freshGrid(); render(); }
+});
+loadMeta();
+freshGrid();
+render();
+</script>
+</body>
+</html>

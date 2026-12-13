@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tooth Count</title>
+<style>
+  :root { color-scheme: dark; --blue:#0b3a5b; --line:#e8f4ff; --note:#f2e27a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--blue); color: var(--line); font: 16px/1.4 "Courier New", ui-monospace, monospace; }
+  a { color: var(--note); }
+  .top, .foot { width: min(1080px, calc(100% - 20px)); margin: 0 auto; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .top { padding: 12px 0 4px; }
+  .top a { color: var(--line); text-decoration: none; }
+  main { width: min(1080px, calc(100% - 20px)); margin: 0 auto 16px; }
+  h1 { font-weight: normal; letter-spacing: .14em; font-size: clamp(28px, 5vw, 42px); margin: 6px 0; }
+  .lede { margin: 0 0 8px; max-width: 40em; }
+  canvas { width: 100%; height: auto; background: #082f4b; border: 1px solid rgba(232,244,255,.45); touch-action: none; display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button { font: inherit; color: var(--line); background: transparent; border: 1px solid rgba(232,244,255,.6); padding: 8px 10px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--note); color: #0b3a5b; border-color: var(--note); }
+  .readout { color: var(--note); min-height: 3.2em; margin: 8px 0 0; white-space: pre-wrap; }
+  .foot { padding: 8px 0 18px; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>TOOTH COUNT</span>
+</header>
+<main>
+  <h1>TOOTH COUNT</h1>
+  <p class="lede">A 20-tooth gear already drives a 40-tooth gear. Press Turn. Drag a gear, then Mesh, to change the ratio.</p>
+  <canvas id="c" width="960" height="540" aria-label="Gear train"></canvas>
+  <p class="readout" id="read"></p>
+  <div class="controls" id="teeth"></div>
+  <div class="controls">
+    <button type="button" id="turn" aria-pressed="false">Turn</button>
+    <button type="button" id="mesh">Mesh</button>
+    <button type="button" id="add">Add gear</button>
+    <button type="button" id="remove">Remove</button>
+    <button type="button" id="copy">Copy link</button>
+  </div>
+  <p class="lede">Arrows nudge the selected gear. The first gear is the driver at 60 rpm.</p>
+</main>
+<footer class="foot">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+<script>
+const TEETH = [8, 12, 16, 20, 24, 30, 40, 48];
+const NS = "grok-4-7:tooth-count:";
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+let gears = [];
+let sel = 0;
+let turning = false;
+let last = 0;
+let angles = [];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function radius(t) { return t * 4.2; }
+function ideal(a, b) { return radius(a.teeth) + radius(b.teeth); }
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function meshed(a, b) {
+  const d = dist(a, b);
+  const want = ideal(a, b);
+  return Math.abs(d - want) < Math.max(8, want * 0.06);
+}
+
+function defaults() {
+  const r1 = radius(20), r2 = radius(40);
+  gears = [
+    { teeth: 20, x: 280, y: 270 },
+    { teeth: 40, x: 280 + r1 + r2, y: 270 }
+  ];
+  angles = [0, 0];
+  sel = 1;
+}
+function load() {
+  const h = new URLSearchParams(location.hash.slice(1)).get("g");
+  if (h) {
+    const parts = h.split(";").map(p => p.split(",").map(Number)).filter(p => p.length === 3 && TEETH.includes(p[0]));
+    if (parts.length) {
+      gears = parts.map(([teeth, x, y]) => ({ teeth, x, y }));
+      angles = gears.map(() => 0);
+      sel = Math.min(1, gears.length - 1);
+      return;
+    }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(NS + "train") || "null");
+    if (Array.isArray(saved) && saved.length) {
+      gears = saved;
+      angles = gears.map(() => 0);
+      sel = Math.min(1, gears.length - 1);
+      return;
+    }
+  } catch (e) {}
+  defaults();
+}
+function persist() {
+  const g = gears.map(p => `${p.teeth},${Math.round(p.x)},${Math.round(p.y)}`).join(";");
+  history.replaceState(null, "", "#g=" + g);
+  try { localStorage.setItem(NS + "train", JSON.stringify(gears)); } catch (e) {}
+}
+
+function solve() {
+  const n = gears.length;
+  const rpm = Array(n).fill(null);
+  const dir = Array(n).fill(0);
+  const parent = Array(n).fill(-1);
+  rpm[0] = 60; dir[0] = 1;
+  const q = [0];
+  const adj = gears.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (meshed(gears[i], gears[j])) {
+    adj[i].push(j); adj[j].push(i);
+  }
+  while (q.length) {
+    const i = q.shift();
+    for (const j of adj[i]) {
+      if (rpm[j] != null) continue;
+      rpm[j] = rpm[i] * gears[i].teeth / gears[j].teeth;
+      dir[j] = -dir[i];
+      parent[j] = i;
+      q.push(j);
+    }
+  }
+  return { rpm, dir, adj };
+}
+
+function draw(dt) {
+  const { rpm, dir } = solve();
+  if (turning && !reduce) {
+    for (let i = 0; i < gears.length; i++) {
+      if (rpm[i] == null) continue;
+      angles[i] += dir[i] * (rpm[i] / 60) * Math.PI * 2 * dt;
+    }
+  }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#082f4b";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "rgba(232,244,255,.25)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  for (let i = 0; i < gears.length; i++) for (let j = i + 1; j < gears.length; j++) if (meshed(gears[i], gears[j])) {
+    ctx.strokeStyle = "#f2e27a";
+    ctx.beginPath();
+    ctx.moveTo(gears[i].x, gears[i].y);
+    ctx.lineTo(gears[j].x, gears[j].y);
+    ctx.stroke();
+  }
+  gears.forEach((g, i) => {
+    const r = radius(g.teeth);
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.rotate(angles[i] || 0);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = i === sel ? "#f2e27a" : "#e8f4ff";
+    ctx.lineWidth = i === 0 ? 3 : 1.5;
+    ctx.stroke();
+    ctx.beginPath();
+    const teeth = g.teeth;
+    for (let t = 0; t < teeth; t++) {
+      const a = (t / teeth) * Math.PI * 2;
+      ctx.moveTo(Math.cos(a) * (r - 7), Math.sin(a) * (r - 7));
+      ctx.lineTo(Math.cos(a) * (r + 5), Math.sin(a) * (r + 5));
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#e8f4ff";
+    ctx.font = "14px Courier New, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(String(g.teeth), g.x, g.y + 4);
+    if (rpm[i] != null) {
+      ctx.fillStyle = "#f2e27a";
+      ctx.fillText((dir[i] > 0 ? "CW " : "CCW ") + rpm[i].toFixed(1), g.x, g.y + r + 18);
+    }
+  });
+  const { rpm: rpm2, dir: dir2 } = solve();
+  const lines = gears.map((g, i) => {
+    if (i === 0) return "Driver · " + g.teeth + " teeth · 60 rpm · clockwise";
+    if (rpm2[i] == null) return "Gear " + (i + 1) + " · " + g.teeth + " teeth · not meshed";
+    const ratio = 60 / rpm2[i];
+    return "Gear " + (i + 1) + " · " + g.teeth + " teeth · " + rpm2[i].toFixed(1) + " rpm · " + (dir2[i] > 0 ? "clockwise" : "opposite the driver") + " · " + ratio.toFixed(2) + " turns of the driver for one turn here";
+  });
+  document.getElementById("read").textContent = lines.join("\n");
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+
+function hit(x, y) {
+  let best = -1, bd = 1e9;
+  gears.forEach((g, i) => {
+    const d = Math.hypot(g.x - x, g.y - y);
+    if (d < radius(g.teeth) + 8 && d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+}
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  const p = canvasPoint(e);
+  const i = hit(p.x, p.y);
+  if (i < 0) return;
+  sel = i;
+  drag = { i, dx: p.x - gears[i].x, dy: p.y - gears[i].y };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const p = canvasPoint(e);
+  gears[drag.i].x = p.x - drag.dx;
+  gears[drag.i].y = p.y - drag.dy;
+});
+canvas.addEventListener("pointerup", () => { if (drag) { drag = null; persist(); } });
+
+document.getElementById("teeth").innerHTML = TEETH.map(t => `<button type="button" data-teeth="${t}">${t}</button>`).join("");
+document.getElementById("teeth").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || sel < 0) return;
+  gears[sel].teeth = Number(b.dataset.teeth);
+  persist();
+});
+document.getElementById("turn").addEventListener("click", () => {
+  turning = !turning;
+  document.getElementById("turn").setAttribute("aria-pressed", String(turning));
+  document.getElementById("turn").textContent = turning ? "Stop" : "Turn";
+});
+document.getElementById("mesh").addEventListener("click", () => {
+  if (sel <= 0 && gears.length < 2) return;
+  const g = gears[sel];
+  let near = 0, bd = 1e9;
+  gears.forEach((o, i) => {
+    if (i === sel) return;
+    const d = dist(g, o);
+    if (d < bd) { bd = d; near = i; }
+  });
+  const o = gears[near];
+  const ang = Math.atan2(g.y - o.y, g.x - o.x) || 0;
+  const gap = ideal(g, o);
+  g.x = o.x + Math.cos(ang) * gap;
+  g.y = o.y + Math.sin(ang) * gap;
+  persist();
+});
+document.getElementById("add").addEventListener("click", () => {
+  if (gears.length >= 6) return;
+  const lastG = gears[gears.length - 1];
+  gears.push({ teeth: 16, x: lastG.x + radius(lastG.teeth) + radius(16) + 30, y: lastG.y });
+  angles.push(0);
+  sel = gears.length - 1;
+  persist();
+});
+document.getElementById("remove").addEventListener("click", () => {
+  if (sel === 0 || gears.length < 2) return;
+  gears.splice(sel, 1);
+  angles.splice(sel, 1);
+  sel = Math.max(0, sel - 1);
+  persist();
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  persist();
+  try { await navigator.clipboard.writeText(location.href); }
+  catch (e) { document.getElementById("read").textContent = location.href; }
+});
+document.addEventListener("keydown", (e) => {
+  if (!gears[sel]) return;
+  const step = e.shiftKey ? 10 : 2;
+  if (e.key === "ArrowLeft") gears[sel].x -= step;
+  else if (e.key === "ArrowRight") gears[sel].x += step;
+  else if (e.key === "ArrowUp") gears[sel].y -= step;
+  else if (e.key === "ArrowDown") gears[sel].y += step;
+  else return;
+  e.preventDefault();
+  persist();
+});
+
+load();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

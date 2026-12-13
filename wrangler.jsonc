@@ -1,0 +1,28 @@
+{
+  "name": "grok-4-7-showcase",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "mehditalebi.dev/showcase/grok-4-7",
+      "zone_name": "mehditalebi.dev"
+    },
+    {
+      "pattern": "mehditalebi.dev/showcase/grok-4-7/*",
+      "zone_name": "mehditalebi.dev"
+    },
+    {
+      "pattern": "www.mehditalebi.dev/showcase/grok-4-7",
+      "zone_name": "mehditalebi.dev"
+    },
+    {
+      "pattern": "www.mehditalebi.dev/showcase/grok-4-7/*",
+      "zone_name": "mehditalebi.dev"
+    }
+  ]
+}

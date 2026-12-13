@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Flavor Kin</title>
+<style>
+  :root { color-scheme: light; --paper:#f6efe2; --ink:#2a1c14; --paprika:#c4482d; --turmeric:#e2a322; --parsley:#2f6b45; --tin:#fffaf3; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--paper); color: var(--ink); font: 17px/1.4 "Trebuchet MS", "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  .top, .foot { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; width: min(1100px, calc(100% - 28px)); margin: 0 auto; font-size: 13px; letter-spacing: .04em; }
+  .top { padding: 14px 0 6px; }
+  .top a, .foot a { text-decoration: none; }
+  .top a:hover, .top a:focus-visible, .foot a:hover, .foot a:focus-visible { text-decoration: underline; }
+  main { width: min(1100px, calc(100% - 28px)); margin: 0 auto 24px; display: grid; grid-template-columns: 1fr 300px; gap: 22px; align-items: start; }
+  h1 { font-family: "Arial Rounded MT Bold", "Trebuchet MS", sans-serif; font-size: clamp(32px, 5vw, 48px); line-height: 1; margin: 8px 0; letter-spacing: -.03em; }
+  .lede { margin: 0 0 12px; max-width: 40em; }
+  .stage { background: transparent; min-height: 420px; position: relative; }
+  svg.web { width: 100%; height: auto; display: block; }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  label.search { display: block; }
+  input[type="search"] { width: 100%; font: inherit; padding: 10px 12px; border: 2px solid var(--ink); background: var(--tin); border-radius: 999px; }
+  ul.list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; border-top: 1px solid #e0d3c0; }
+  ul.list button { width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #e0d3c0; font: inherit; padding: 8px 4px; cursor: pointer; }
+  ul.list button[aria-current="true"] { color: var(--paprika); font-weight: 700; }
+  .plate { background: var(--tin); border: 2px solid var(--ink); border-radius: 18px; padding: 12px; }
+  .plate h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 36px; }
+  .chips button { font: inherit; border: 1px solid var(--ink); background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .why { margin: 8px 0 0; font-size: 15px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.act { font: inherit; background: var(--paprika); color: #fffaf3; border: 0; border-radius: 999px; padding: 10px 14px; cursor: pointer; }
+  button.act.alt { background: var(--parsley); }
+  button.act.quiet { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .foot { padding: 8px 0 22px; color: #6d5b4c; }
+  :focus-visible { outline: 2px solid var(--paprika); outline-offset: 3px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+    .stage { min-height: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>Flavor Kin</span>
+</header>
+<main>
+  <div>
+    <h1>Flavor Kin</h1>
+    <p class="lede" id="lede">Clove is on the table. The spices around it share a compound with clove.</p>
+    <div class="stage">
+      <svg class="web" id="web" viewBox="0 0 640 480" role="img" aria-labelledby="webTitle webDesc">
+        <title id="webTitle">Flavor kinship</title>
+        <desc id="webDesc">Lines join ingredients that share an aroma compound.</desc>
+      </svg>
+    </div>
+  </div>
+  <aside class="side">
+    <label class="search">Search spices
+      <input id="q" type="search" placeholder="Try lime, basil, coffee" autocomplete="off">
+    </label>
+    <ul class="list" id="list"></ul>
+    <section class="plate" aria-labelledby="plateTitle">
+      <h2 id="plateTitle">Plate of three</h2>
+      <div class="chips" id="chips"></div>
+      <p class="why" id="why">Add up to three ingredients.</p>
+      <div class="actions">
+        <button class="act" id="add" type="button">Add to plate</button>
+        <button class="act alt" id="copy" type="button">Copy link</button>
+        <button class="act quiet" id="png" type="button">Download plate</button>
+        <button class="act quiet" id="clear" type="button">Clear plate</button>
+      </div>
+      <p id="note" class="why" hidden></p>
+    </section>
+  </aside>
+</main>
+<footer class="foot"><span>Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></span></footer>
+<script>
+const COMPOUND = {
+  eugenol: "eugenol", linalool: "linalool", estragole: "estragole", cinnamaldehyde: "cinnamaldehyde",
+  myristicin: "myristicin", pinene: "pinene", cineole: "cineole", anethole: "anethole",
+  thymol: "thymol", carvacrol: "carvacrol", limonene: "limonene", citral: "citral",
+  nootkatone: "nootkatone", zingiberene: "zingiberene", menthol: "menthol", carvone: "carvone",
+  pyrazine: "pyrazines", vanillin: "vanillin", isoamyl: "isoamyl acetate", geraniol: "geraniol",
+  decenal: "aldehydes"
+};
+const ITEMS = [
+  ["clove","Clove",["eugenol"]],
+  ["basil","Basil",["eugenol","linalool","estragole"]],
+  ["cinnamon","Cinnamon",["cinnamaldehyde","eugenol"]],
+  ["nutmeg","Nutmeg",["myristicin","pinene"]],
+  ["bay","Bay leaf",["eugenol","cineole"]],
+  ["allspice","Allspice",["eugenol"]],
+  ["star","Star anise",["anethole"]],
+  ["fennel","Fennel seed",["anethole"]],
+  ["anise","Anise",["anethole"]],
+  ["tarragon","Tarragon",["estragole"]],
+  ["thai","Thai basil",["estragole","linalool"]],
+  ["cardamom","Cardamom",["cineole","linalool"]],
+  ["rosemary","Rosemary",["cineole","pinene"]],
+  ["sage","Sage",["cineole"]],
+  ["thyme","Thyme",["thymol"]],
+  ["oregano","Oregano",["carvacrol","thymol"]],
+  ["lime","Lime",["limonene","citral"]],
+  ["lemon","Lemon",["limonene","citral"]],
+  ["orange","Orange",["limonene"]],
+  ["grapefruit","Grapefruit",["limonene","nootkatone"]],
+  ["pepper","Black pepper",["pinene","limonene"]],
+  ["juniper","Juniper",["pinene"]],
+  ["ginger","Ginger",["citral","zingiberene"]],
+  ["lemongrass","Lemongrass",["citral"]],
+  ["mint","Peppermint",["menthol"]],
+  ["spearmint","Spearmint",["carvone"]],
+  ["dill","Dill seed",["carvone"]],
+  ["caraway","Caraway",["carvone"]],
+  ["coffee","Coffee",["pyrazine"]],
+  ["chocolate","Dark chocolate",["pyrazine"]],
+  ["sesame","Sesame",["pyrazine"]],
+  ["peanut","Roasted peanut",["pyrazine"]],
+  ["vanilla","Vanilla",["vanillin"]],
+  ["oak","Oak wood",["vanillin"]],
+  ["banana","Banana",["isoamyl"]],
+  ["pear","Pear",["isoamyl"]],
+  ["rose","Rose",["geraniol"]],
+  ["geranium","Geranium",["geraniol"]],
+  ["coriander","Coriander seed",["linalool"]],
+  ["lavender","Lavender",["linalool"]],
+  ["cilantro","Cilantro",["decenal"]]
+].map(([id,name,compounds]) => ({id,name,compounds}));
+const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+let focusId = "clove";
+let plate = [];
+const NS = "grok-4-7:flavor-kin:";
+
+function shares(a, b) {
+  const s = new Set(a.compounds);
+  return b.compounds.filter(c => s.has(c));
+}
+function kinOf(id) {
+  const a = byId[id];
+  return ITEMS.filter(b => b.id !== id && shares(a, b).length).sort((p,q) => p.name.localeCompare(q.name));
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (byId[h.get("focus")]) focusId = h.get("focus");
+  const p = (h.get("plate") || "").split(",").filter(id => byId[id]).slice(0, 3);
+  if (h.has("plate") || h.has("focus")) plate = p;
+}
+function writeHash() {
+  const h = new URLSearchParams();
+  h.set("focus", focusId);
+  h.set("plate", plate.join(","));
+  history.replaceState(null, "", "#" + h.toString());
+}
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(NS + "state");
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (!location.hash && byId[s.focus]) {
+      focusId = s.focus;
+      plate = (s.plate || []).filter(id => byId[id]).slice(0, 3);
+    }
+  } catch (err) {
+    note("This browser did not keep the last plate.");
+  }
+}
+function saveStore() {
+  try { localStorage.setItem(NS + "state", JSON.stringify({ focus: focusId, plate })); }
+  catch (err) { note("This browser did not keep the last plate."); }
+}
+function note(text) {
+  const n = document.getElementById("note");
+  n.hidden = !text;
+  n.textContent = text || "";
+}
+
+function draw() {
+  const svg = document.getElementById("web");
+  const focus = byId[focusId];
+  const kin = kinOf(focusId).slice(0, 10);
+  const cx = 320, cy = 250, r = 168;
+  const nodes = kin.map((item, i) => {
+    const a = (-Math.PI / 2) + (i / Math.max(kin.length, 1)) * Math.PI * 2;
+    return { item, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+  const lines = nodes.map(n => {
+    const via = shares(focus, n.item)[0];
+    return `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="#2a1c14" stroke-width="1.4"/>
+      <text x="${(cx+n.x)/2}" y="${(cy+n.y)/2 - 6}" text-anchor="middle" font-size="11" fill="#6d5b4c">${COMPOUND[via]}</text>`;
+  }).join("");
+  const tins = nodes.map(n => tin(n.x, n.y, 46, n.item, false)).join("") + tin(cx, cy, 78, focus, true);
+  const sentence = kin.length
+    ? `${focus.name} is on the table. ${kin.length} ingredient${kin.length === 1 ? "" : "s"} in this set share a compound with it.`
+    : `${focus.name} shares no compound with the other ingredients in this set.`;
+  svg.setAttribute("aria-label", sentence);
+  svg.innerHTML = `<rect width="640" height="480" fill="#f6efe2"/>${lines}${tins}`;
+  document.getElementById("lede").textContent = sentence;
+}
+
+function tin(x, y, s, item, hero) {
+  const label = item.name.length > 14 ? item.name.slice(0, 13) + "…" : item.name;
+  const band = hero ? "#c4482d" : "#2f6b45";
+  return `<g class="tin" data-id="${item.id}" tabindex="0" role="button" aria-label="${item.name}">
+    <circle cx="${x}" cy="${y}" r="${s/2}" fill="#fffaf3" stroke="#2a1c14" stroke-width="2"/>
+    <rect x="${x - s/2}" y="${y - 8}" width="${s}" height="16" fill="${band}"/>
+    <text x="${x}" y="${y - s/2 - 8}" text-anchor="middle" font-size="${hero ? 16 : 13}" font-family="Trebuchet MS, sans-serif" fill="#2a1c14">${label}</text>
+  </g>`;
+}
+
+function renderList() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const rows = ITEMS.filter(i => !q || i.name.toLowerCase().includes(q) || i.compounds.some(c => c.includes(q)));
+  document.getElementById("list").innerHTML = rows.map(i =>
+    `<li><button type="button" data-id="${i.id}" aria-current="${i.id === focusId}">${i.name}</button></li>`
+  ).join("") || `<li><span>No match.</span></li>`;
+}
+
+function plateCopy() {
+  if (!plate.length) return "Add up to three ingredients.";
+  const names = plate.map(id => byId[id].name);
+  if (plate.length === 1) {
+    const k = kinOf(plate[0]);
+    return `${names[0]} sits alone. It shares compounds with ${k.slice(0, 3).map(i => i.name).join(", ") || "nobody in this set"}.`;
+  }
+  const bits = [];
+  for (let i = 0; i < plate.length; i++) {
+    for (let j = i + 1; j < plate.length; j++) {
+      const sh = shares(byId[plate[i]], byId[plate[j]]);
+      bits.push(sh.length
+        ? `${byId[plate[i]].name} and ${byId[plate[j]].name} share ${sh.map(c => COMPOUND[c]).join(" and ")}.`
+        : `${byId[plate[i]].name} and ${byId[plate[j]].name} share nothing in this set.`);
+    }
+  }
+  return bits.join(" ");
+}
+
+function renderPlate() {
+  document.getElementById("chips").innerHTML = plate.map(id =>
+    `<button type="button" data-remove="${id}">${byId[id].name} ×</button>`
+  ).join("");
+  document.getElementById("why").textContent = plateCopy();
+  document.getElementById("add").disabled = plate.includes(focusId) || plate.length >= 3;
+}
+
+function selectId(id) {
+  if (!byId[id]) return;
+  focusId = id;
+  writeHash();
+  saveStore();
+  draw();
+  renderList();
+  renderPlate();
+}
+
+document.getElementById("list").addEventListener("click", (e) => {
+  const id = e.target.closest("button")?.dataset.id;
+  if (id) selectId(id);
+});
+document.getElementById("web").addEventListener("click", (e) => {
+  const g = e.target.closest("g");
+  if (g?.dataset.id) selectId(g.dataset.id);
+});
+document.getElementById("q").addEventListener("input", renderList);
+document.getElementById("add").addEventListener("click", () => {
+  if (plate.includes(focusId) || plate.length >= 3) return;
+  plate.push(focusId);
+  writeHash(); saveStore(); renderPlate();
+});
+document.getElementById("chips").addEventListener("click", (e) => {
+  const id = e.target.closest("button")?.dataset.remove;
+  if (!id) return;
+  plate = plate.filter(x => x !== id);
+  writeHash(); saveStore(); renderPlate();
+});
+document.getElementById("clear").addEventListener("click", () => {
+  plate = [];
+  writeHash(); saveStore(); renderPlate();
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  writeHash();
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    note("Link copied.");
+  } catch (err) {
+    note(url);
+  }
+});
+document.getElementById("png").addEventListener("click", () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 900; canvas.height = 520;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#f6efe2";
+  ctx.fillRect(0, 0, 900, 520);
+  ctx.fillStyle = "#2a1c14";
+  ctx.font = "28px Trebuchet MS, sans-serif";
+  ctx.fillText("Flavor Kin", 36, 52);
+  ctx.font = "18px Trebuchet MS, sans-serif";
+  const lines = wrap(plateCopy(), 70);
+  lines.forEach((line, i) => ctx.fillText(line, 36, 100 + i * 28));
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = "flavor-kin.png";
+  a.click();
+});
+function wrap(text, n) {
+  const words = text.split(" ");
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > n) { lines.push(cur); cur = w; }
+    else cur = (cur + " " + w).trim();
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+readHash();
+if (!location.hash) loadStore();
+draw();
+renderList();
+renderPlate();
+</script>
+</body>
+</html>

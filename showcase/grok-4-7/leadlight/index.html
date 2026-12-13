@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Leadlight</title>
+<style>
+  :root { color-scheme: dark; --bench:#2a2428; --ink:#f4efe6; --lead:#0e0e0e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; background: var(--bench); color: var(--ink); font: 16px/1.4 "Segoe UI", "Helvetica Neue", sans-serif; }
+  a { color: var(--ink); }
+  .top, .foot { width: min(980px, calc(100% - 20px)); margin: 0 auto; display: flex; justify-content: space-between; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .top { padding: 12px 0 4px; }
+  .top a { text-decoration: none; }
+  main { width: min(980px, calc(100% - 20px)); margin: 0 auto 18px; }
+  h1 { font-weight: 500; letter-spacing: .18em; text-transform: uppercase; font-size: clamp(28px, 5vw, 42px); margin: 6px 0; }
+  .goal { margin: 0 0 12px; max-width: 40em; }
+  .boards { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .grid { display: grid; grid-template-columns: repeat(6, 36px); gap: 0; background: var(--lead); padding: 4px; }
+  button.cell { width: 36px; height: 36px; border: 2px solid #141414; padding: 0; cursor: pointer; }
+  button.cell.on { outline: 2px solid #f4efe6; outline-offset: -4px; }
+  .swatches, .cuts, .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid rgba(244,239,230,.5); padding: 8px 10px; cursor: pointer; }
+  button[aria-pressed="true"] { outline: 2px solid #f4efe6; }
+  .meta { min-height: 3em; }
+  .foot { padding: 8px 0 18px; opacity: .8; }
+  :focus-visible { outline: 2px solid #f4efe6; outline-offset: 2px; }
+  @media (max-width: 420px) {
+    .grid { grid-template-columns: repeat(6, 28px); }
+    button.cell { width: 28px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+  <span>Leadlight</span>
+</header>
+<main>
+  <h1>Leadlight</h1>
+  <p class="goal" id="goal"></p>
+  <div class="boards">
+    <div>
+      <p>Target</p>
+      <div class="grid" id="target"></div>
+    </div>
+    <div>
+      <p>Your window</p>
+      <div class="grid" id="work"></div>
+    </div>
+  </div>
+  <div class="swatches" id="swatches"></div>
+  <div class="cuts" id="cuts"></div>
+  <div class="actions">
+    <button type="button" id="undo">Undo</button>
+    <button type="button" id="restart">Restart</button>
+    <button type="button" id="next" hidden>Next window</button>
+  </div>
+  <p class="meta" id="meta"></p>
+</main>
+<footer class="foot">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+<script>
+const COLORS = ["#1d4e89", "#a32020", "#e0a100", "#1f7a4d", "#f4efe4"];
+const NAMES = ["cobalt", "ruby", "amber", "emerald", "cream"];
+const LEVELS = [
+  { name: "Two lights", par: 1, rows: ["000111","000111","000111","000111","000111","000111"] },
+  { name: "Band", par: 1, rows: ["222222","222222","333333","333333","333333","333333"] },
+  { name: "Four panes", par: 3, rows: ["000111","000111","000111","222333","222333","222333"] },
+  { name: "Stripes", par: 2, rows: ["111111","111111","222222","222222","000000","000000"] },
+  { name: "Canton", par: 2, rows: ["440000","440000","000000","000000","000000","000000"] },
+  { name: "Middle", par: 3, rows: ["111111","111111","000333","000333","333333","333333"] },
+  { name: "Center", par: 4, rows: ["000000","000000","002200","002200","000000","000000"] },
+  { name: "Frame", par: 4, rows: ["333333","300003","300003","300003","300003","333333"] }
+].map(level => ({ ...level, grid: level.rows.map(r => [...r].map(Number)) }));
+
+const NS = "grok-4-7:leadlight:";
+let level = 0;
+let unlocked = 1;
+let best = {};
+let panes = [];
+let history = [];
+let selected = 0;
+let paint = 0;
+let won = false;
+
+function load() {
+  try {
+    unlocked = Math.max(1, Math.min(LEVELS.length, Number(localStorage.getItem(NS + "unlocked") || 1)));
+    best = JSON.parse(localStorage.getItem(NS + "best") || "{}");
+  } catch (e) { unlocked = 1; best = {}; }
+}
+function save() {
+  try {
+    localStorage.setItem(NS + "unlocked", String(unlocked));
+    localStorage.setItem(NS + "best", JSON.stringify(best));
+  } catch (e) {}
+}
+function blank() {
+  panes = [{ x: 0, y: 0, w: 6, h: 6, color: -1 }];
+  history = [];
+  selected = 0;
+  won = false;
+  document.getElementById("next").hidden = true;
+}
+function snapshot() { history.push(JSON.stringify(panes)); if (history.length > 40) history.shift(); }
+function cutsUsed() { return panes.length - 1; }
+
+function cellPane(x, y) {
+  return panes.findIndex(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+}
+function colorAt(x, y) {
+  const i = cellPane(x, y);
+  return i < 0 ? -1 : panes[i].color;
+}
+function solved() {
+  const g = LEVELS[level].grid;
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if (colorAt(x, y) !== g[y][x]) return false;
+  return true;
+}
+function cut(orient, at) {
+  if (won || cutsUsed() >= LEVELS[level].par) return;
+  const p = panes[selected];
+  if (!p) return;
+  let a, b;
+  if (orient === "v") {
+    if (at <= p.x || at >= p.x + p.w) return;
+    a = { ...p, w: at - p.x };
+    b = { ...p, x: at, w: p.x + p.w - at };
+  } else {
+    if (at <= p.y || at >= p.y + p.h) return;
+    a = { ...p, h: at - p.y };
+    b = { ...p, y: at, h: p.y + p.h - at };
+  }
+  snapshot();
+  panes.splice(selected, 1, a, b);
+  selected = selected;
+  checkWin();
+  render();
+}
+function checkWin() {
+  if (solved() && cutsUsed() <= LEVELS[level].par) {
+    won = true;
+    const used = cutsUsed();
+    if (best[level] == null || used < best[level]) best[level] = used;
+    unlocked = Math.max(unlocked, Math.min(LEVELS.length, level + 2));
+    save();
+    document.getElementById("next").hidden = level + 1 >= LEVELS.length;
+  }
+}
+function renderGrid(el, interactive) {
+  const g = LEVELS[level].grid;
+  let html = "";
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
+    const color = interactive ? colorAt(x, y) : g[y][x];
+    const pane = interactive ? cellPane(x, y) : -1;
+    const on = interactive && pane === selected ? " on" : "";
+    const bg = color < 0 ? "#3a3438" : COLORS[color];
+    const label = interactive ? `Cell ${x + 1},${y + 1}, ${color < 0 ? "clear" : NAMES[color]}` : NAMES[g[y][x]];
+    if (interactive) html += `<button type="button" class="cell${on}" style="background:${bg}" data-x="${x}" data-y="${y}" aria-label="${label}"></button>`;
+    else html += `<div class="cell" style="background:${bg}" aria-hidden="true"></div>`;
+  }
+  el.innerHTML = html;
+}
+function render() {
+  const L = LEVELS[level];
+  document.getElementById("goal").textContent = won
+    ? `${L.name} is glazed in ${cutsUsed()} cut${cutsUsed() === 1 ? "" : "s"}.`
+    : `${L.name}. Match the target in ${L.par} cut${L.par === 1 ? "" : "s"}. A cut runs straight across one pane. Then color the pane.`;
+  renderGrid(document.getElementById("target"), false);
+  renderGrid(document.getElementById("work"), true);
+  document.getElementById("swatches").innerHTML = COLORS.map((c, i) =>
+    `<button type="button" data-paint="${i}" aria-pressed="${i === paint}" style="background:${c}; color:${i === 4 ? "#222" : "#fff"}">${NAMES[i]}</button>`
+  ).join("");
+  const p = panes[selected];
+  const opts = [];
+  if (p && !won && cutsUsed() < L.par) {
+    for (let x = p.x + 1; x < p.x + p.w; x++) opts.push(`<button type="button" data-cut="v" data-at="${x}">Cut down after column ${x}</button>`);
+    for (let y = p.y + 1; y < p.y + p.h; y++) opts.push(`<button type="button" data-cut="h" data-at="${y}">Cut across after row ${y}</button>`);
+  }
+  document.getElementById("cuts").innerHTML = opts.join("") || (won ? "" : "<span>Select a wider pane, or you are out of cuts.</span>");
+  const bestTxt = best[level] != null ? `Best ${best[level]}` : "No best yet";
+  document.getElementById("meta").textContent = `Window ${level + 1} of ${LEVELS.length} · Cuts ${cutsUsed()} / ${L.par} · ${bestTxt} · Open ${unlocked}`;
+}
+document.getElementById("work").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || won) return;
+  const x = +b.dataset.x, y = +b.dataset.y;
+  const i = cellPane(x, y);
+  if (i < 0) return;
+  selected = i;
+  if (panes[i].color !== paint) {
+    snapshot();
+    panes[i].color = paint;
+    checkWin();
+  }
+  render();
+});
+document.getElementById("swatches").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  paint = +b.dataset.paint;
+  render();
+});
+document.getElementById("cuts").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  cut(b.dataset.cut, +b.dataset.at);
+});
+document.getElementById("undo").addEventListener("click", () => {
+  const prev = history.pop();
+  if (!prev) return;
+  panes = JSON.parse(prev);
+  selected = Math.min(selected, panes.length - 1);
+  won = false;
+  document.getElementById("next").hidden = true;
+  render();
+});
+document.getElementById("restart").addEventListener("click", () => { blank(); render(); });
+document.getElementById("next").addEventListener("click", () => {
+  if (level + 1 < unlocked) { level += 1; blank(); render(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key >= "1" && e.key <= "5") { paint = Number(e.key) - 1; render(); }
+  else if (e.key === "u") document.getElementById("undo").click();
+  else if (e.key === "r") document.getElementById("restart").click();
+});
+
+/* Painting: first click selects, second click with a color applies if already selected.
+   Make the first click on an already-known pane paint immediately when it is selected. */
+document.getElementById("work").addEventListener("dblclick", (e) => e.preventDefault());
+
+load();
+blank();
+render();
+</script>
+</body>
+</html>

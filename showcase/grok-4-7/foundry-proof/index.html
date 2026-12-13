@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+  <meta name="theme-color" content="#f4f1ea">
+  <title>Foundry Proof</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+      <p>Foundry Proof</p>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <p class="stamp" aria-hidden="true">PROOF</p>
+    <div class="side">
+      <div class="head">
+        <p class="number" id="number">No. 001</p>
+        <h1>Foundry Proof</h1>
+        <p class="label" id="label">House sample · system font</p>
+        <p class="purpose">A local font specimen. Nothing is uploaded.</p>
+        <p class="last" id="last" hidden></p>
+        <p class="storage-note" id="storage-note" hidden></p>
+        <p class="error" id="error" role="alert" hidden></p>
+        <noscript>
+          <p class="error">JavaScript is off. The house sample stays on the page. A font file cannot be read.</p>
+        </noscript>
+      </div>
+
+      <label class="drop" id="drop">
+        <span class="drop-lead">Drop a .ttf or .otf</span>
+        <span class="choose">Choose a font file</span>
+        <span class="drop-note">The read stays in this browser.</span>
+        <input id="file" class="file" type="file" accept=".ttf,.otf,font/ttf,font/otf" aria-label="Drop a .ttf or .otf">
+      </label>
+
+      <div class="actions">
+        <fieldset class="sentences">
+          <legend>Sample sentence</legend>
+          <label>
+            <input type="radio" name="sentence" value="fox" checked>
+            <span>The quick brown fox jumps over the lazy dog</span>
+          </label>
+          <label>
+            <input type="radio" name="sentence" value="sphinx">
+            <span>Sphinx of black quartz, judge my vow</span>
+          </label>
+        </fieldset>
+        <button type="button" id="download">Download specimen</button>
+      </div>
+
+      <section class="record" aria-label="File record">
+        <h2 class="kicker">File record</h2>
+        <dl>
+          <div>
+            <dt>Full name</dt>
+            <dd id="full">House sample</dd>
+          </div>
+          <div>
+            <dt>Family</dt>
+            <dd id="family">Palatino</dd>
+          </div>
+          <div>
+            <dt>Subfamily</dt>
+            <dd id="sub">—</dd>
+          </div>
+          <div>
+            <dt>PostScript</dt>
+            <dd id="ps">—</dd>
+          </div>
+          <div>
+            <dt>Glyphs</dt>
+            <dd id="glyphs">—</dd>
+          </div>
+          <div>
+            <dt>File</dt>
+            <dd id="filesize">—</dd>
+          </div>
+          <div>
+            <dt>Tables</dt>
+            <dd id="tables">—</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="face" aria-label="Specimen">
+      <h2 class="kicker">Size in px</h2>
+      <ol class="waterfall" id="waterfall">
+        <li>
+          <span class="px">72</span>
+          <span class="sample specimen-type s72">The quick brown fox jumps over the lazy dog</span>
+        </li>
+        <li>
+          <span class="px">48</span>
+          <span class="sample specimen-type s48">The quick brown fox jumps over the lazy dog</span>
+        </li>
+        <li>
+          <span class="px">36</span>
+          <span class="sample specimen-type s36">The quick brown fox jumps over the lazy dog</span>
+        </li>
+        <li>
+          <span class="px">24</span>
+          <span class="sample specimen-type s24">The quick brown fox jumps over the lazy dog</span>
+        </li>
+        <li>
+          <span class="px">18</span>
+          <span class="sample specimen-type s18">The quick brown fox jumps over the lazy dog</span>
+        </li>
+      </ol>
+      <p class="second specimen-type">
+        <span>Hamburgefontsiv</span>
+        <span>0123456789</span>
+      </p>
+      <h2 class="kicker">Alphabet</h2>
+      <div class="alphabet" id="alphabet"></div>
+      <p class="coverage" id="coverage">A–Z and a–z: all present</p>
+    </section>
+    <p id="status" class="sr" role="status"></p>
+  </main>
+
+  <footer class="colophon">
+    <div class="colophon-inner">
+      <p>Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></p>
+    </div>
+  </footer>
+  <script src="./app.js"></script>
+</body>
+</html>

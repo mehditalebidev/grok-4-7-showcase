@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+  <meta name="color-scheme" content="light">
+  <title>Draft Book</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="spine" aria-hidden="true"></div>
+  <header class="topbar">
+    <a href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+    <h1>Draft Book</h1>
+  </header>
+  <main>
+    <p class="lede">A hand-weaving draft for eight shafts. Shaft 1 is the bottom row, and pick 1 is the top row.</p>
+    <div class="spread">
+      <div class="leaf">
+        <section class="plate" aria-labelledby="cloth-heading">
+          <h2 id="cloth-heading">Cloth</h2>
+          <div class="cloth-frame">
+            <div class="cloth" id="cloth" role="img" aria-label="Cloth drawdown, 2/2 twill, 24 ends by 24 picks"></div>
+          </div>
+          <p class="caption" id="caption">2/2 twill. Click a cell to change the cloth.</p>
+        </section>
+        <div class="controls">
+          <div class="presets" role="group" aria-label="Presets">
+            <button type="button" data-preset="plain">Plain weave</button>
+            <button type="button" data-preset="twill" aria-pressed="true">2/2 twill</button>
+            <button type="button" data-preset="point">Point twill</button>
+          </div>
+          <label class="yarn">Warp color <input type="color" id="warp-color" value="#1e3a6e"></label>
+          <label class="yarn">Weft color <input type="color" id="weft-color" value="#9c3b3b"></label>
+          <button type="button" id="download">Download cloth</button>
+          <button type="button" id="copy-link">Copy link</button>
+          <p class="status" id="status" role="status"></p>
+        </div>
+      </div>
+      <div class="drafts">
+        <div class="draft-row">
+          <section aria-labelledby="threading-heading">
+            <h2 id="threading-heading">Threading</h2>
+            <div class="scroller">
+              <div class="grid" id="threading" role="group" aria-label="Threading" data-rows="8" data-cols="24"></div>
+            </div>
+          </section>
+          <section aria-labelledby="tieup-heading">
+            <h2 id="tieup-heading">Tie-up</h2>
+            <div class="scroller">
+              <div class="grid" id="tieup" role="group" aria-label="Tie-up" data-rows="8" data-cols="8"></div>
+            </div>
+          </section>
+        </div>
+        <section aria-labelledby="treadling-heading">
+          <h2 id="treadling-heading">Treadling</h2>
+          <div class="scroller">
+            <div class="grid" id="treadling" role="group" aria-label="Treadling" data-rows="24" data-cols="8"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <noscript><p class="lede">This draft book needs JavaScript to weave the cloth.</p></noscript>
+  </main>
+  <footer>
+    <p>Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></p>
+  </footer>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#12100e">
+  <title>Cent Staff</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="home-link" href="https://mehditalebi.dev/">← mehditalebi.dev</a>
+    <h1 class="brand">Cent Staff</h1>
+  </header>
+
+  <main>
+    <div class="lamp" aria-hidden="true">
+      <span class="lamp-glow"></span>
+      <span class="lamp-arm"></span>
+      <span class="lamp-head"><span class="bulb"></span></span>
+    </div>
+
+    <p id="prompt" class="exercise">Hold a perfect fifth above A</p>
+
+    <section class="paper" aria-label="Pitch meter">
+      <span class="screw screw-a" aria-hidden="true"></span>
+      <span class="screw screw-b" aria-hidden="true"></span>
+      <span class="screw screw-c" aria-hidden="true"></span>
+      <span class="screw screw-d" aria-hidden="true"></span>
+
+      <div class="target-row">
+        <svg id="staff" class="staff" viewBox="0 0 168 116" role="img" aria-label="E5 on the treble staff"></svg>
+        <div class="target-name">
+          <p id="note" class="note">E5</p>
+          <p id="target-hz" class="hz">660.0 Hz</p>
+          <p class="band-note">Amber band: 8 cents</p>
+        </div>
+      </div>
+
+      <div class="arc-wrap" id="arc-wrap">
+        <canvas id="arc" width="800" height="400" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="readout">
+        <p id="cents" class="cents">—</p>
+        <p id="bias" class="bias">—</p>
+        <p class="meta">
+          <span id="status" role="status">Silent</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="heard">Heard —</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="hold">Hold 0.0 s</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="best">Best 0.0 s</span>
+        </p>
+        <p id="storage-note" class="storage-note" hidden></p>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Controls">
+      <div class="transport">
+        <button type="button" id="play" class="primary" aria-pressed="false">Play the drone</button>
+        <button type="button" id="stop">Stop</button>
+        <p class="drone-meta">
+          <span id="drone-lamp" class="led" aria-hidden="true"></span>
+          <span id="drone-state">Drone off</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>A4 · 440 Hz</span>
+        </p>
+      </div>
+
+      <div class="intervals" role="group" aria-label="Interval above A">
+        <button type="button" data-i="0" aria-pressed="false" aria-label="Minor third">Minor 3</button>
+        <button type="button" data-i="1" aria-pressed="false" aria-label="Major third">Major 3</button>
+        <button type="button" data-i="2" aria-pressed="false" aria-label="Perfect fourth">Fourth</button>
+        <button type="button" data-i="3" aria-pressed="true" aria-label="Perfect fifth">Fifth</button>
+        <button type="button" data-i="4" aria-pressed="false" aria-label="Minor sixth">Minor 6</button>
+        <button type="button" data-i="5" aria-pressed="false" aria-label="Major sixth">Major 6</button>
+        <button type="button" data-i="6" aria-pressed="false" aria-label="Octave">Octave</button>
+      </div>
+
+      <div class="sources">
+        <button type="button" id="listen" aria-pressed="false">Listen</button>
+        <button type="button" id="demo" aria-pressed="false">Demo tone</button>
+      </div>
+
+      <p id="notice" class="notice" hidden></p>
+
+      <label class="tune">
+        <span>Tune the demo</span>
+        <input id="tune" type="range" min="-40" max="40" step="1" value="18" aria-valuemin="-40" aria-valuemax="40" aria-valuenow="18" aria-valuetext="+18 cents">
+        <span id="tune-val">+18 cents</span>
+      </label>
+
+      <p class="hint">The amber band is 8 cents. Space plays or stops the drone. Arrow keys change the interval. Keys 1 to 7 pick one. Slider arrows tune the demo.</p>
+      <noscript><p class="notice">JavaScript runs the meter and the drone.</p></noscript>
+    </section>
+  </main>
+
+  <footer class="footer">Built with Grok 4.7 · <a href="https://mehditalebi.dev/">mehditalebi.dev</a></footer>
+  <script src="./app.js"></script>
+</body>
+</html>
