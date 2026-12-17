@@ -8,21 +8,25 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    {
-      "pattern": "mehditalebi.dev/showcase/grok-4-7",
-      "zone_name": "mehditalebi.dev"
-    },
-    {
-      "pattern": "mehditalebi.dev/showcase/grok-4-7/*",
-      "zone_name": "mehditalebi.dev"
-    },
-    {
-      "pattern": "www.mehditalebi.dev/showcase/grok-4-7",
-      "zone_name": "mehditalebi.dev"
-    },
-    {
-      "pattern": "www.mehditalebi.dev/showcase/grok-4-7/*",
-      "zone_name": "mehditalebi.dev"
-    }
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/cent-staff*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/foundry-proof*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/draft-book*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/earth-peel*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/picture-rail*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/wind-window*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/inkwell*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/leadlight*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/tooth-count*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "mehditalebi.dev/showcase/grok-4-7/flavor-kin*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/cent-staff*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/foundry-proof*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/draft-book*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/earth-peel*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/picture-rail*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/wind-window*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/inkwell*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/leadlight*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/tooth-count*", "zone_name": "mehditalebi.dev"},
+    {"pattern": "www.mehditalebi.dev/showcase/grok-4-7/flavor-kin*", "zone_name": "mehditalebi.dev"}
   ]
 }
